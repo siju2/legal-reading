@@ -20,7 +20,7 @@ Spring 설정 파일이므로 변경 후 앱 재시작이 필요합니다. 기�
 
 ### AI
 
-법률 AI는 Ollama의 로컬 모델을 기본으로 사용합니다. Spring은 `legal.ai.provider=local`로 실행되며, 로컬 모델 서버에 연결되지 않으면 외부 AI로 자동 전환하지 않습니다. 토큰은 `Documents/Codex/local-legal-ai/api-token.txt`에서 읽습니다. Maven 구성은 Spring Boot 4.0.10과 Spring AI 2.0.3을 사용합니다.
+법률 AI는 Ollama의 로컬 모델을 기본으로 사용합니다. Spring은 `legal.ai.provider=local`로 실행되며, 로컬 모델 서버에 연결되지 않으면 외부 AI로 자동 전환하지 않습니다. 로컬 연결 토큰은 사용자 키 디렉터리의 암호화된 `runtime.properties.enc`에서 `legal.ai.local-token`으로 읽습니다. 예전 `Documents/Codex/local-legal-ai/api-token.txt`도 이전 설정 호환을 위해 읽지만, 암호화된 설정으로 옮긴 뒤 평문 파일을 삭제하세요. Spring은 토큰을 로컬 브리지 프로세스의 표준 입력으로 전달합니다. Maven 구성은 Spring Boot 4.2.0과 Spring AI 2.1.0을 사용합니다.
 
 ```properties
 legal.ai.enabled=true
@@ -56,7 +56,7 @@ AI 출력은 HTML로 실행하지 않고 텍스트로 표시합니다. 원문을
 
 ## 의존성과 출처
 
-- Spring AI 2.0.3 (Spring Boot 4.0 계열), Apache-2.0: https://github.com/spring-projects/spring-ai
+- Spring AI 2.1.0 (Spring Boot 4.2 계열), Apache-2.0: https://github.com/spring-projects/spring-ai
 - Apache PDFBox 3.0.8, Apache-2.0: https://github.com/apache/pdfbox
 - 나눔고딕, SIL OFL: `src/main/resources/fonts/OFL-NanumGothic.txt`
 - OpenAI 모델/엔드포인트: https://developers.openai.com/api/docs/models/gpt-5-mini

@@ -14,22 +14,23 @@ import org.springframework.stereotype.Component;
 
 @Component
 final class LocalWebSearch {
+    enum Status { RESULTS, NO_RESULTS, UNAVAILABLE }
+    record Result(List<LawAssistantService.Source> sources,Status status) {}
     private final IntegrationSettings settings;
     private final ObjectMapper json;
     private final HttpClient client=HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).connectTimeout(Duration.ofSeconds(3)).build();
     LocalWebSearch(IntegrationSettings settings,ObjectMapper json){this.settings=settings;this.json=json;}
 
-    List<LawAssistantService.Source> search(String query) {
+    Result search(String query) {
         try {
             String token=settings.localAiToken();
-            if(token.isBlank())return List.of();
+            if(token.isBlank())return new Result(List.of(),Status.UNAVAILABLE);
             var body=json.writeValueAsString(Map.of("query",query));
             var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:11435/search")).timeout(Duration.ofSeconds(25))
                 .header("Content-Type","application/json").header("X-Local-AI-Token",token).POST(HttpRequest.BodyPublishers.ofString(body)).build();
             var response=client.send(request,HttpResponse.BodyHandlers.ofString());
-            if(response.statusCode()!=200)return List.of();
-            if(response.body().length()>32768)return List.of();
-            var rows=json.readTree(response.body()).path("results");if(!rows.isArray())return List.of();var sources=new ArrayList<LawAssistantService.Source>();
+            if(response.statusCode()!=200||response.body().length()>32768)return new Result(List.of(),Status.UNAVAILABLE);
+            var rows=json.readTree(response.body()).path("results");if(!rows.isArray())return new Result(List.of(),Status.UNAVAILABLE);var sources=new ArrayList<LawAssistantService.Source>();
             for(var row:rows) {
                 String url=row.path("url").asText("");
                 if(!officialUrl(url))continue;
@@ -39,8 +40,8 @@ final class LocalWebSearch {
                     "실시간 검색 결과 발췌(검색엔진 요약이며 원문 전체가 아닙니다):\n"+snippet,url,LocalDate.now().toString(),List.of()));
                 if(sources.size()==5)break;
             }
-            return List.copyOf(sources);
-        } catch(Exception ignored){return List.of();}
+            return new Result(List.copyOf(sources),sources.isEmpty()?Status.NO_RESULTS:Status.RESULTS);
+        } catch(Exception ignored){return new Result(List.of(),Status.UNAVAILABLE);}
     }
 
     private static boolean officialUrl(String value) {

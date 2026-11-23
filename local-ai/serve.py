@@ -1,5 +1,5 @@
 """Authenticated loopback-only inference. Does not log prompts or train on requests."""
-import argparse, hmac, json, threading
+import argparse, hmac, json, threading, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 def search_official_web(query):
     from ddgs import DDGS
-    rows=DDGS(timeout=15).text(f'{query} site:law.go.kr OR site:scourt.go.kr OR site:ecrm.police.go.kr OR site:police.go.kr',region='kr-kr',safesearch='moderate',max_results=8,backend='bing')
+    rows=DDGS(timeout=15).text(f'{query} site:law.go.kr OR site:scourt.go.kr OR site:ecrm.police.go.kr OR site:police.go.kr',region='kr-kr',safesearch='moderate',max_results=8,backend='auto')
     results=[]
     for row in rows:
         url=row.get('href','');host=(urlsplit(url).hostname or '').lower()
@@ -79,8 +79,8 @@ class Handler(BaseHTTPRequestHandler):
         finally:self.server.busy.release()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--model',default='legal-qwen3-8b-candidate:latest');p.add_argument('--token-file',required=True);a=p.parse_args()
-    token=Path(a.token_file).read_text(encoding='utf-8-sig').strip()
+    p=argparse.ArgumentParser();p.add_argument('--model',default='legal-qwen3-8b-candidate:latest');source=p.add_mutually_exclusive_group(required=True);source.add_argument('--token-file');source.add_argument('--token-stdin',action='store_true');a=p.parse_args()
+    token=sys.stdin.readline().strip() if a.token_stdin else Path(a.token_file).read_text(encoding='utf-8-sig').strip()
     if len(token)<32:raise ValueError('A local token with at least 32 characters is required')
     runtime=LocalModel(a.model)
     server=ThreadingHTTPServer(('127.0.0.1',11435),Handler);server.token=token;server.busy=threading.Lock();server.runtime=runtime

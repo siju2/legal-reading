@@ -6,7 +6,7 @@
 - 학습은 공개 법령 요약과 작성한 예제만 사용합니다. 모델의 법률 정확도나 전문가 자격을 인증하는 과정은 아닙니다.
 - 법령 요약은 `src/main/resources/legal-ai/sources.json`, 분야별 보강 자료와 전체 공식 코퍼스는 `src/main/resources/legal-ai/sources-research-100.json`, `sources-bulk.json`에서 찾습니다. 보강 자료는 공식 법령 50개 조문과 대법원 판례 50건으로 구성했고, 각 항목의 원문 발췌·공식 링크·자료 확인일을 보존합니다. 답변에는 직접 관련된 근거만 인용하며, 자료에 없는 질문은 확인을 요청합니다. 새로운 법령이나 판례는 출처와 적용 시점을 확인해 자료를 갱신하세요.
 - 외부 모델로 자동 전환하지 않습니다. 인터넷 검색은 기본으로 켜 두었으며 사용자가 끄면 검색 문구가 질문에 있어도 실행하지 않습니다. 정리한 질문 검색어만 Bing에 보내고 사건 노트와 이전 대화는 전송하지 않습니다. 검색 결과는 법원·법령·경찰 공식 사이트(`law.go.kr`, `scourt.go.kr`, `police.go.kr`)만 AI 문맥에 넣고, 미리보기 발췌와 공식 원문 링크를 보여줍니다. 사기 피해 질문에는 경찰청 신고 안내를 함께 제공합니다. 검색 결과가 제한되거나 실패하면 로컬 자료와 공식 안내 링크를 사용합니다. 검색 결과를 모델에 영구 재학습하지 않습니다.
-- 로컬 AI API는 인증 토큰을 요구하고 `127.0.0.1:11435`에만 바인딩됩니다. 인터넷 검색은 GPU를 사용하지 않습니다.
+- 로컬 AI API는 인증 토큰을 요구하고 `127.0.0.1:11435`에만 바인딩됩니다. Spring 자동 실행은 토큰을 프로세스 표준 입력으로 한 번 전달하며 명령행 인자나 로그에 기록하지 않습니다. 새 설정은 `legal.ai.local-token`을 외부 `runtime.properties`에 넣고 `scripts/secure-file.ps1 encrypt-runtime`으로 암호화해 저장하세요. 기존 `api-token.txt`는 `scripts/migrate-local-ai-token.ps1`로 암호화 설정에 옮기고 평문 파일을 제거할 수 있습니다. 인터넷 검색은 GPU를 사용하지 않습니다.
 
 ## PC를 다시 시작한 뒤
 
@@ -21,7 +21,7 @@ $aiRuntime = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Codex/loca
 & "$aiRuntime/python-portable/python.exe" ./local-ai/train.py --base "$aiRuntime/model" --output "$aiRuntime/training-new" --corpus ./src/main/resources/legal-ai/sources.json --steps 40
 ```
 
-Spring은 로컬 모델을 기본 제공자로 사용하고 시작 시 로컬 AI를 자동 실행합니다. API 토큰은 `Documents/Codex/local-legal-ai/api-token.txt`에서 읽으며 별도 API 키나 외부 AI 제공자는 필요하지 않습니다. 토큰과 모델 파일을 Git에 추가하지 않습니다. 전체 테스트 중 실모델 테스트는 `-Dlegal.ai.smoke=true`와 `-Dlegal.ai.smoke-token-file=<토큰 파일 경로>`가 지정된 경우에만 실행합니다.
+Spring은 로컬 모델을 기본 제공자로 사용하고 시작 시 로컬 AI를 자동 실행합니다. 새 설치는 키 디렉터리의 암호화된 `runtime.properties.enc`에 `legal.ai.local-token`을 보관합니다. `api-token.txt`는 이전 설치 호환용이며 암호화 설정을 만든 뒤 삭제하세요. `start-local-ai.ps1`도 암호화된 런타임 토큰을 우선 사용하고, 해당 설정이 없을 때만 이전 평문 토큰 파일을 사용합니다. 토큰과 모델 파일을 Git에 추가하지 않습니다. 전체 테스트 중 실모델 테스트는 `-Dlegal.ai.smoke=true`와 `-Dlegal.ai.smoke-token-file=<토큰 파일 경로>`가 지정된 경우에만 실행합니다.
 
 ## 답변 품질 수정 적용
 

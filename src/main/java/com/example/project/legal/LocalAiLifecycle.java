@@ -50,13 +50,15 @@ public class LocalAiLifecycle implements ApplicationRunner {
         Path script=Path.of(settings.value("legal.ai.server-script","local-ai/serve.py")).toAbsolutePath();
         Path python=runtime.resolve("python-portable/python.exe");
         String model=settings.value("legal.ai.local-model","legal-qwen3-8b-candidate:latest");
-        var requiredFiles=new ArrayList<>(List.of(python,script,runtime.resolve("api-token.txt")));
+        String token=settings.localAiToken();
+        if(token.length()<32)throw new IOException("Local AI token unavailable. Store legal.ai.local-token in encrypted runtime.properties.enc.");
+        var requiredFiles=new ArrayList<>(List.of(python,script));
         for(Path required:requiredFiles) {
             if(!Files.isRegularFile(required))throw new IOException("Local AI runtime file missing: "+required);
         }
         var builder=new ProcessBuilder(python.toString(),script.toString(),
             "--model",model,
-            "--token-file",runtime.resolve("api-token.txt").toString());
+            "--token-stdin");
         builder.environment().put("HF_HUB_OFFLINE","1");
         builder.environment().put("TRANSFORMERS_OFFLINE","1");
         builder.environment().put("HF_HUB_DISABLE_TELEMETRY","1");
@@ -64,6 +66,13 @@ public class LocalAiLifecycle implements ApplicationRunner {
         builder.redirectOutput(ProcessBuilder.Redirect.appendTo(runtime.resolve("server.log").toFile()));
         builder.redirectError(ProcessBuilder.Redirect.appendTo(runtime.resolve("server.err").toFile()));
         process=builder.start();
+        try(var input=process.getOutputStream()) {
+            input.write(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            input.write('\n');
+        } catch(IOException failure) {
+            process.destroyForcibly();
+            throw new IOException("Could not pass the local AI token to its process",failure);
+        }
         log.info("Starting local AI, PID {}. Model loading may take a few seconds.",process.pid());
         process.onExit().thenAccept(exited->log.info("Local AI exited with code {}.",exited.exitValue()));
     }

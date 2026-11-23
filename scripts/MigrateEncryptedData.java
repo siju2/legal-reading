@@ -20,7 +20,7 @@ public class MigrateEncryptedData {
         DataCipher.verifyKey();Properties config=new Properties();
         for(String name:List.of("application.properties","application-local.properties")){Path f=Path.of(args[0],"src/main/resources",name);if(Files.exists(f))try(var r=Files.newBufferedReader(f,StandardCharsets.UTF_8)){config.load(r);}}
         Path encryptedRuntime=com.example.project.security.DataCipher.keyPath().toAbsolutePath().getParent().resolve("runtime.properties.enc");
-        if(Files.exists(encryptedRuntime))config.load(new java.io.StringReader(new String(com.example.project.security.DataCipher.decryptFile(Files.readAllBytes(encryptedRuntime)),StandardCharsets.UTF_8)));
+        if(Files.exists(encryptedRuntime))config.load(new java.io.StringReader(new String(com.example.project.security.DataCipher.decryptRuntimeFile(Files.readAllBytes(encryptedRuntime)),StandardCharsets.UTF_8)));
         String url=Objects.toString(System.getenv("SPRING_DATASOURCE_URL"),resolve(config.getProperty("spring.datasource.url")));
         if(!url.startsWith("jdbc:mysql://localhost:3306/project?"))throw new IllegalArgumentException("Offline migration is restricted to the configured local project database");
         String user=Objects.toString(System.getenv("SPRING_DATASOURCE_USERNAME"),resolve(config.getProperty("spring.datasource.username","project_app")));
@@ -52,7 +52,7 @@ public class MigrateEncryptedData {
                     }
                     String update="UPDATE "+table+" SET "+String.join(",",fields.stream().map(f->f+"=?").toList())+" WHERE id=?";
                     for(var row:rows){try(var s=c.prepareStatement(update)){int i=1;for(String col:fields){String old=(String)row.get(col);String encrypted;
-                                if(old!=null&&old.startsWith(DataCipher.PREFIX)){DataCipher.decryptText(old);encrypted=old;}
+                                if(DataCipher.isEncryptedText(old)){DataCipher.decryptText(old);encrypted=old;}
                                 else {encrypted=DataCipher.encryptText(old);if(!Objects.equals(old,DataCipher.decryptText(encrypted)))throw new IllegalStateException("Round-trip failed");}
                                 s.setString(i++,encrypted);
                             }s.setObject(i,row.get("id"));s.executeUpdate();}}

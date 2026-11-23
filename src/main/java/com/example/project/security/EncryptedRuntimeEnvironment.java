@@ -3,7 +3,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.env.EnvironmentPostProcessor;
+import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.*;
 
@@ -15,7 +15,7 @@ public class EncryptedRuntimeEnvironment implements EnvironmentPostProcessor,Ord
         if(!Files.exists(file))return;
         try {
             Properties properties=new Properties();
-            properties.load(new StringReader(new String(DataCipher.decryptFile(Files.readAllBytes(file)),java.nio.charset.StandardCharsets.UTF_8)));
+            properties.load(new StringReader(new String(DataCipher.decryptRuntimeFile(Files.readAllBytes(file)),java.nio.charset.StandardCharsets.UTF_8)));
             Map<String,Object> values=new HashMap<>();properties.forEach((k,v)->values.put(k.toString(),v));
             var source=new MapPropertySource("encryptedLocalRuntime",values);
             // Explicit test properties, command line and environment retain precedence.

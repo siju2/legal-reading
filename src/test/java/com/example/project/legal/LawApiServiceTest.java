@@ -29,12 +29,12 @@ class LawApiServiceTest {
  }
  @Test void fixedHttpsRequestAndCacheWorkWithoutLeakingCredential()throws Exception{
   var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();var api=new LawApiService(builder.build(),json,"fake-credential",dir.resolve("none").toString());
-  server.expect(requestTo(startsWith("https://www.law.go.kr/DRF/lawSearch.do?"))).andExpect(method(HttpMethod.GET)).andRespond(withSuccess("{\"PrecSearch\":{\"totalCnt\":\"0\"}}",MediaType.APPLICATION_JSON));
+  server.expect(requestTo(startsWith("https://www.law.go.kr/DRF/lawSearch.do?"))).andExpect(method(HttpMethod.GET)).andRespond(withSuccess("{\"PrecSearch\":{\"totalCnt\":\"0\"}}",org.springframework.http.MediaType.APPLICATION_JSON));
   assertThat(api.search("prec","임금",1).total()).isZero();assertThat(api.search("prec","임금",1).total()).isZero();server.verify();
  }
  @Test void detailIsSanitizedAndUpstreamErrorIsRedacted()throws Exception{
   var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();var api=new LawApiService(builder.build(),json,"super-secret-oc",dir.resolve("none").toString());
-  server.expect(requestTo(startsWith("https://www.law.go.kr/DRF/lawService.do?"))).andRespond(withSuccess("{\"PrecService\":{\"사건명\":\"임금\",\"판례내용\":\"<script>bad()</script><b>본문</b><br>다음\"}}",MediaType.APPLICATION_JSON));
+  server.expect(requestTo(startsWith("https://www.law.go.kr/DRF/lawService.do?"))).andRespond(withSuccess("{\"PrecService\":{\"사건명\":\"임금\",\"판례내용\":\"<script>bad()</script><b>본문</b><br>다음\"}}",org.springframework.http.MediaType.APPLICATION_JSON));
   var d=api.detail("600537");assertThat(d.body()).isEqualTo("본문\n다음");server.verify();
   var badBuilder=RestClient.builder();var bad=MockRestServiceServer.bindTo(badBuilder).build();var fail=new LawApiService(badBuilder.build(),json,"super-secret-oc",dir.resolve("none").toString());bad.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.anything()).andRespond(withStatus(HttpStatus.FORBIDDEN));
   assertThatThrownBy(()->fail.search("prec","임금",1)).hasMessageContaining("인증").hasMessageNotContaining("super-secret-oc");bad.verify();
