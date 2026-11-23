@@ -37,7 +37,7 @@ public class LocalAiLifecycle implements ApplicationRunner {
     @Override
     public synchronized void run(ApplicationArguments args) throws IOException {
         if(!settings.localAi()||!settings.aiReady())return;
-        // A bound port also covers a model that is still loading.
+        // 브리지가 이미 포트를 열었다면 모델이 로딩 중이어도 새 프로세스를 중복 실행하지 않습니다.
         try(var socket=new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1",port),500);
             log.info("Local AI is already running. Reusing the existing server.");
@@ -52,6 +52,7 @@ public class LocalAiLifecycle implements ApplicationRunner {
         String model=settings.value("legal.ai.local-model","legal-qwen3-8b-candidate:latest");
         String token=settings.localAiToken();
         if(token.length()<32)throw new IOException("Local AI token unavailable. Store legal.ai.local-token in encrypted runtime.properties.enc.");
+        // 실제 실행에 필요한 파일만 확인하고, 토큰은 명령행이나 파일 경로에 넣지 않습니다.
         var requiredFiles=new ArrayList<>(List.of(python,script));
         for(Path required:requiredFiles) {
             if(!Files.isRegularFile(required))throw new IOException("Local AI runtime file missing: "+required);
@@ -66,6 +67,7 @@ public class LocalAiLifecycle implements ApplicationRunner {
         builder.redirectOutput(ProcessBuilder.Redirect.appendTo(runtime.resolve("server.log").toFile()));
         builder.redirectError(ProcessBuilder.Redirect.appendTo(runtime.resolve("server.err").toFile()));
         process=builder.start();
+        // 자식 Python 서버가 표준 입력에서 토큰을 한 번 읽은 뒤 입력 스트림을 닫습니다.
         try(var input=process.getOutputStream()) {
             input.write(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             input.write('\n');
@@ -80,6 +82,7 @@ public class LocalAiLifecycle implements ApplicationRunner {
     @PreDestroy
     public synchronized void stop() {
         if(process!=null&&process.isAlive()) {
+            // 앱이 종료될 때 모델 브리지와 그 자식 프로세스도 정리합니다.
             var children=process.descendants().toList();
             children.forEach(ProcessHandle::destroy);
             process.destroy();

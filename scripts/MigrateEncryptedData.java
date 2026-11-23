@@ -4,10 +4,11 @@ import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.util.*;
 
-/** Offline, allowlisted migration. Stop the app first; keeps an encrypted SQL snapshot. */
+/** 앱을 멈춘 뒤 허용 목록에 있는 DB 열만 암호화합니다. 먼저 복구용 SQL 사본도 암호화해 둡니다. */
 public class MigrateEncryptedData {
     static final Map<String,List<String>> FIELDS=new LinkedHashMap<>();
     static {
+        // 사용자 기록에 들어 있는 자유 입력 열만 옮깁니다. 목록 밖의 열은 건드리지 않습니다.
         FIELDS.put("legal_notebooks",List.of("title","consultation_summary","consultation_questions","consultation_goal"));
         FIELDS.put("legal_timeline",List.of("title","note"));FIELDS.put("legal_checklist",List.of("label"));
         FIELDS.put("legal_consultation_logs",List.of("answer","next_actions"));
@@ -17,6 +18,7 @@ public class MigrateEncryptedData {
     static String resolve(String v){var m=java.util.regex.Pattern.compile("\\$\\{([^}:]+)(?::([^}]*))?}").matcher(v);var out=new StringBuffer();while(m.find())m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(Objects.toString(System.getenv(m.group(1)),Objects.toString(m.group(2),""))));m.appendTail(out);return out.toString();}
     public static void main(String[] args)throws Exception {
         if(args.length!=2)throw new IllegalArgumentException("Usage: PROJECT_ROOT MYSQLDUMP_PATH");
+        // DB 변경 전에 암호화 키와 접속 설정을 확인합니다.
         DataCipher.verifyKey();Properties config=new Properties();
         for(String name:List.of("application.properties","application-local.properties")){Path f=Path.of(args[0],"src/main/resources",name);if(Files.exists(f))try(var r=Files.newBufferedReader(f,StandardCharsets.UTF_8)){config.load(r);}}
         Path encryptedRuntime=com.example.project.security.DataCipher.keyPath().toAbsolutePath().getParent().resolve("runtime.properties.enc");
@@ -29,6 +31,7 @@ public class MigrateEncryptedData {
         Path defaults=Files.createTempFile(secretDir,"dump-", ".cnf");
         Path backup=secretDir.resolve("database-before-encryption-"+System.currentTimeMillis()+".sql.enc");
         try {
+            // mysqldump 비밀번호는 명령행 대신 임시 설정 파일로 전달하고, 파일은 바로 지웁니다.
             Files.writeString(defaults,"[client]\nhost=localhost\nport=3306\nuser=\""+escape(user)+"\"\npassword=\""+escape(password)+"\"\ndefault-character-set=utf8mb4\n",StandardCharsets.UTF_8);
             Process process=new ProcessBuilder(args[1],"--defaults-extra-file="+defaults,"--single-transaction","--skip-lock-tables","--no-tablespaces","--hex-blob","project").redirectError(ProcessBuilder.Redirect.DISCARD).start();
             byte[] sql=process.getInputStream().readAllBytes();
@@ -45,6 +48,7 @@ public class MigrateEncryptedData {
             }
             c.setAutoCommit(false);
             try {
+                // 모든 평문 행을 한 트랜잭션에서 바꾸므로 오류가 나면 데이터 변경을 되돌립니다.
                 for(var entry:FIELDS.entrySet()){
                     String table=entry.getKey();var fields=entry.getValue();var rows=new ArrayList<Map<String,Object>>();
                     try(var s=c.createStatement();var r=s.executeQuery("SELECT id,"+String.join(",",fields)+" FROM "+table)){

@@ -206,6 +206,7 @@ form.addEventListener('submit', async event => {
 
         const card = message('법률 AI · ' + (deepAnalysis ? '생각 모드 · 자세한 답변' : '빠른 답변'), answer.text);
         if (answer.searchNotice) {
+            // 검색을 껐거나 검색 연결이 실패한 이유를 답변과 구분해 표시합니다.
             const notice = document.createElement('p');
             notice.className = 'search-notice muted';
             notice.setAttribute('role', 'status');

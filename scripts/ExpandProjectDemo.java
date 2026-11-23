@@ -16,6 +16,7 @@ class ExpandProjectDemo {
             Path file=resources.resolve(name);if(Files.exists(file))try(var reader=Files.newBufferedReader(file,StandardCharsets.UTF_8)){config.load(reader);}
         }
         Path encryptedRuntime=com.example.project.security.DataCipher.keyPath().toAbsolutePath().getParent().resolve("runtime.properties.enc");
+        // DB 비밀번호 같은 로컬 설정은 Git 파일 대신 암호화된 런타임 설정에서 읽습니다.
         if(Files.exists(encryptedRuntime))config.load(new java.io.StringReader(new String(com.example.project.security.DataCipher.decryptRuntimeFile(Files.readAllBytes(encryptedRuntime)),StandardCharsets.UTF_8)));
         String url=Objects.toString(System.getenv("SPRING_DATASOURCE_URL"),resolve(config.getProperty("spring.datasource.url")));
         if(!url.matches("^jdbc:mysql://(localhost|127\\.0\\.0\\.1):[0-9]+/.*"))throw new IllegalArgumentException("Demo seeding is restricted to local MySQL.");

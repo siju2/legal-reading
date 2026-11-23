@@ -1,5 +1,6 @@
 param([string]$RuntimePath=(Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Codex/local-legal-ai'),[string]$KeyFile=$env:LEGAL_CRYPTO_KEY_FILE)
 $ErrorActionPreference='Stop'
+# 파일 경로와 키 경로를 정한 뒤 Java 마이그레이션 도구에 실제 암호화 작업을 맡깁니다.
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $tokenFile=Join-Path $RuntimePath 'api-token.txt'
 $keyFile=$KeyFile

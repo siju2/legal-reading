@@ -1,8 +1,10 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
+  <!-- Spring Boot와 관리되는 라이브러리 버전을 한곳에서 맞춥니다. -->
   <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.2.0</version><relativePath/></parent>
   <groupId>Project</groupId><artifactId>Project</artifactId><version>0.0.1-SNAPSHOT</version>
   <properties><java.version>17</java.version><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <!-- Spring AI BOM은 Spring AI 모듈끼리 호환되는 버전을 선택합니다. -->
   <dependencyManagement><dependencies><dependency><groupId>org.springframework.ai</groupId><artifactId>spring-ai-bom</artifactId><version>2.1.0</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>
   <dependencies>
     <dependency>
@@ -26,12 +28,14 @@
 
   <profiles><profile><id>protected-release</id><build><plugins>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><configuration><debug>false</debug><parameters>true</parameters></configuration></plugin>
+    <!-- 보호 배포에서는 먼저 난독화하고, 뒤이어 Spring Boot 실행 JAR로 다시 묶습니다. -->
     <plugin><groupId>com.github.wvengen</groupId><artifactId>proguard-maven-plugin</artifactId><version>2.7.0</version>
       <executions><execution><phase>package</phase><goals><goal>proguard</goal></goals></execution></executions>
       <configuration><proguardVersion>7.10.0</proguardVersion><injar>${project.build.finalName}.jar</injar><outjar>${project.build.finalName}.jar</outjar><proguardInclude>${project.basedir}/proguard-rules.pro</proguardInclude><libs><lib>${java.home}/jmods/java.base.jmod</lib><lib>${java.home}/jmods/java.sql.jmod</lib><lib>${java.home}/jmods/java.desktop.jmod</lib><lib>${java.home}/jmods/java.management.jmod</lib><lib>${java.home}/jmods/java.naming.jmod</lib><lib>${java.home}/jmods/java.net.http.jmod</lib></libs></configuration>
       <dependencies><dependency><groupId>com.guardsquare</groupId><artifactId>proguard-base</artifactId><version>7.10.0</version><scope>runtime</scope></dependency></dependencies>
     </plugin>
     <plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId><executions><execution><id>repackage</id><phase>verify</phase><goals><goal>repackage</goal></goals></execution></executions></plugin>
+    <!-- ProGuard 뒤에 빠진 Spring 초기화 등록 파일을 실행 JAR의 클래스 경로에 복사합니다. -->
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-antrun-plugin</artifactId><version>3.2.0</version>
       <executions><execution><id>restore-boot-classpath-factories</id><phase>verify</phase><goals><goal>run</goal></goals>
         <configuration><target><zip destfile="${project.build.directory}/${project.build.finalName}.jar" update="true">

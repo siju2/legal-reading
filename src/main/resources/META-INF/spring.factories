@@ -1,1 +1,2 @@
+# DB 연결을 만들기 전에 암호화된 런타임 설정을 Spring 환경에 불러옵니다.
 org.springframework.boot.EnvironmentPostProcessor=com.example.project.security.EncryptedRuntimeEnvironment

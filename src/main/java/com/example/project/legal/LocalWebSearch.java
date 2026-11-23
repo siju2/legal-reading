@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 final class LocalWebSearch {
+    /** 검색이 성공했는지, 정상적으로 0건인지, 연결 자체가 실패했는지 구분합니다. */
     enum Status { RESULTS, NO_RESULTS, UNAVAILABLE }
     record Result(List<LawAssistantService.Source> sources,Status status) {}
     private final IntegrationSettings settings;
@@ -23,6 +24,7 @@ final class LocalWebSearch {
 
     Result search(String query) {
         try {
+            // 검색 요청도 로컬 AI 브리지 인증을 거치며, 사건 노트는 이 요청에 포함하지 않습니다.
             String token=settings.localAiToken();
             if(token.isBlank())return new Result(List.of(),Status.UNAVAILABLE);
             var body=json.writeValueAsString(Map.of("query",query));
@@ -33,6 +35,7 @@ final class LocalWebSearch {
             var rows=json.readTree(response.body()).path("results");if(!rows.isArray())return new Result(List.of(),Status.UNAVAILABLE);var sources=new ArrayList<LawAssistantService.Source>();
             for(var row:rows) {
                 String url=row.path("url").asText("");
+                // 검색엔진이 돌려준 임의 사이트는 답변 근거 목록에 넣지 않습니다.
                 if(!officialUrl(url))continue;
                 String title=row.path("title").asText("공식 법률 자료");title=title.substring(0,Math.min(title.length(),200)).strip();
                 String snippet=row.path("snippet").asText("");snippet=snippet.substring(0,Math.min(snippet.length(),1600)).strip();

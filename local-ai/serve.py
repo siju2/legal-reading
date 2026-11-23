@@ -45,6 +45,7 @@ class Handler(BaseHTTPRequestHandler):
         ready=self.server.runtime.ready()
         self.send_json(200 if ready else 503,{'ready':ready,'trained_adapter':getattr(self.server.runtime,'use_adapter',False),'model':self.server.runtime.model_name})
     def do_POST(self):
+        # 요청 본문은 JSON 파싱 전에 크기 제한을 적용해 큰 요청으로 인한 메모리 낭비를 막습니다.
         try:length=int(self.headers.get('Content-Length','0'))
         except ValueError:return self.send_json(400,{'error':'Invalid body size'})
         if length<=0 or length>65536:
@@ -53,11 +54,13 @@ class Handler(BaseHTTPRequestHandler):
         payload=self.rfile.read(length)
         if self.path not in ('/chat','/search'):return self.send_json(404,{'error':'Not found'})
         if self.headers.get('Origin'):return self.send_json(403,{'error':'Browser requests are not allowed'})
+        # 로컬에서 온 요청이어도 공유 토큰을 확인해 임의 프로그램의 호출을 막습니다.
         if not hmac.compare_digest(self.headers.get('X-Local-AI-Token','').encode(),self.server.token.encode()):return self.send_json(401,{'error':'Unauthorized'})
         if self.headers.get_content_type()!='application/json':return self.send_json(415,{'error':'JSON required'})
         try:
             data=json.loads(payload)
             if self.path=='/search':
+                # 검색 API는 짧은 검색어만 받아 질문·사건 노트를 보내지 않습니다.
                 query=data.get('query')
                 if not isinstance(query,str) or not query.strip() or len(query)>500:raise ValueError('Invalid search query')
                 try:return self.send_json(200,{'results':search_official_web(query.strip())})
@@ -80,9 +83,11 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--model',default='legal-qwen3-8b-candidate:latest');source=p.add_mutually_exclusive_group(required=True);source.add_argument('--token-file');source.add_argument('--token-stdin',action='store_true');a=p.parse_args()
+    # Spring은 토큰을 표준 입력으로 보냅니다. 예전 직접 실행 방식의 파일 입력도 호환합니다.
     token=sys.stdin.readline().strip() if a.token_stdin else Path(a.token_file).read_text(encoding='utf-8-sig').strip()
     if len(token)<32:raise ValueError('A local token with at least 32 characters is required')
     runtime=LocalModel(a.model)
+    # 네트워크 인터페이스 전체가 아니라 이 PC 내부에서만 접근 가능한 주소에 묶습니다.
     server=ThreadingHTTPServer(('127.0.0.1',11435),Handler);server.token=token;server.busy=threading.Lock();server.runtime=runtime
     print(f'Local legal AI bridge ready on 127.0.0.1:11435; Ollama model {a.model}',flush=True)
     server.serve_forever()

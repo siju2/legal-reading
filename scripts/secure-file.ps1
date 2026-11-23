@@ -5,6 +5,7 @@ param(
     [string]$KeyFile
 )
 $ErrorActionPreference='Stop'
+# 독립 도구도 앱과 같은 키를 쓰도록 선택한 경우 JVM 시작 옵션으로 전달합니다.
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $classes=Join-Path $projectRoot 'target/crypto-tools'
 New-Item -ItemType Directory -Force $classes | Out-Null

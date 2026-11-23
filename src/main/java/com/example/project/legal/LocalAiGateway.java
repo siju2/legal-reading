@@ -16,12 +16,14 @@ public class LocalAiGateway implements ReasoningAiGateway {
     private final IntegrationSettings settings;private final ObjectMapper json;
     private final HttpClient client=HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build();
     public LocalAiGateway(IntegrationSettings settings,ObjectMapper json){this.settings=settings;this.json=json;}
+    /** 질문과 지시문을 로컬 브리지로 보내며, 인터넷 AI 제공자로 자동 전환하지 않습니다. */
     @Override public String explain(String system,String context) { return explain(system,context,true); }
     @Override public String explain(String system,String context,boolean deepAnalysis) {
         try {
             var token=settings.localAiToken();
             if(token.isBlank())throw new IllegalStateException("Local API token missing");
             var body=Map.of("messages",List.of(Map.of("role","system","content",system),Map.of("role","user","content",context)),"thinking",deepAnalysis,"max_tokens",deepAnalysis?4096:1024);
+            // 토큰은 HTTP 헤더로만 보내고, 질문·답변을 기록하는 로그를 만들지 않습니다.
             var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:11435/chat")).timeout(Duration.ofSeconds(240))
                 .header("Content-Type","application/json").header("X-Local-AI-Token",token).POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
             var response=client.send(request,HttpResponse.BodyHandlers.ofInputStream());
