@@ -1,5 +1,5 @@
 """Authenticated loopback-only inference. Does not log prompts or train on requests."""
-import argparse, hmac, json, threading, sys
+import argparse, hashlib, hmac, json, re, threading, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -43,7 +43,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path!='/health':return self.send_json(404,{'error':'Not found'})
         ready=self.server.runtime.ready()
-        self.send_json(200 if ready else 503,{'ready':ready,'trained_adapter':getattr(self.server.runtime,'use_adapter',False),'model':self.server.runtime.model_name})
+        health={'ready':ready,'trained_adapter':getattr(self.server.runtime,'use_adapter',False),'model':self.server.runtime.model_name}
+        # 인증 토큰은 보내지 않고, Spring이 보낸 일회용 난수에 대한 HMAC 증명만 반환합니다.
+        challenge=self.headers.get('X-Local-AI-Challenge','')
+        if re.fullmatch(r'[0-9a-f]{64}',challenge):
+            message=('legal-reading/local-ai-health/v1:'+challenge+':'+self.server.runtime.model_name).encode('utf-8')
+            health['proof']=hmac.new(self.server.token.encode('utf-8'),message,hashlib.sha256).hexdigest()
+        self.send_json(200 if ready else 503,health)
     def do_POST(self):
         # 요청 본문은 JSON 파싱 전에 크기 제한을 적용해 큰 요청으로 인한 메모리 낭비를 막습니다.
         try:length=int(self.headers.get('Content-Length','0'))

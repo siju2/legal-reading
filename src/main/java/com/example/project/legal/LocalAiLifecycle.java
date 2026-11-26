@@ -16,6 +16,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+/**
+ * Spring 시작 시 로컬 AI 브리지를 필요할 때 실행하고, 이 앱이 시작한 프로세스만 종료 때 정리합니다.
+ * 모델 파일을 내려받거나 학습하지는 않으며, 설치된 Python 환경과 모델을 그대로 사용합니다.
+ */
 @Component
 @ConditionalOnProperty(name="legal.ai.auto-start",havingValue="true")
 public class LocalAiLifecycle implements ApplicationRunner {
@@ -36,11 +40,22 @@ public class LocalAiLifecycle implements ApplicationRunner {
 
     @Override
     public synchronized void run(ApplicationArguments args) throws IOException {
+        // AI 설정이 꺼져 있거나 준비되지 않았다면 웹 앱 시작을 막지 않고 자동 실행을 건너뜁니다.
         if(!settings.localAi()||!settings.aiReady())return;
-        // 브리지가 이미 포트를 열었다면 모델이 로딩 중이어도 새 프로세스를 중복 실행하지 않습니다.
+        String model=settings.value("legal.ai.local-model","legal-qwen3-8b-candidate:latest");
+        String token=settings.localAiToken();
+        // 포트가 열려 있다는 사실만으로는 신뢰하지 않습니다. 설정이 없는 경우에는 토큰을 보내지 않고 기존 프로그램을 건드립니다.
         try(var socket=new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1",port),500);
-            log.info("Local AI is already running. Reusing the existing server.");
+            if(token.isBlank()) {
+                log.warn("Local AI port {} is occupied, but no bridge token is configured; leaving the listener untouched.",port);
+                return;
+            }
+            if(LocalAiBridgeAuth.verify(token,model,port)) {
+                log.info("Verified the existing local AI bridge and will reuse it.");
+            } else {
+                log.warn("Local AI port {} is occupied by an unverified process; refusing to send it questions or credentials.",port);
+            }
             return;
         } catch(IOException unavailable) {
             // Start the installed runtime below.
@@ -49,10 +64,8 @@ public class LocalAiLifecycle implements ApplicationRunner {
             Path.of(System.getProperty("user.home"),"Documents","Codex","local-legal-ai").toString()));
         Path script=Path.of(settings.value("legal.ai.server-script","local-ai/serve.py")).toAbsolutePath();
         Path python=runtime.resolve("python-portable/python.exe");
-        String model=settings.value("legal.ai.local-model","legal-qwen3-8b-candidate:latest");
-        String token=settings.localAiToken();
         if(token.length()<32)throw new IOException("Local AI token unavailable. Store legal.ai.local-token in encrypted runtime.properties.enc.");
-        // 실제 실행에 필요한 파일만 확인하고, 토큰은 명령행이나 파일 경로에 넣지 않습니다.
+        // 실제 실행 파일이 있는지 확인합니다. 인증 토큰은 프로세스 목록에 노출될 수 있는 명령행 인자로 전달하지 않습니다.
         var requiredFiles=new ArrayList<>(List.of(python,script));
         for(Path required:requiredFiles) {
             if(!Files.isRegularFile(required))throw new IOException("Local AI runtime file missing: "+required);
@@ -82,7 +95,7 @@ public class LocalAiLifecycle implements ApplicationRunner {
     @PreDestroy
     public synchronized void stop() {
         if(process!=null&&process.isAlive()) {
-            // 앱이 종료될 때 모델 브리지와 그 자식 프로세스도 정리합니다.
+            // 현재 Spring 앱이 직접 띄운 프로세스에 한해서 자식까지 정리합니다. 이미 실행 중이던 서버는 여기서 건드리지 않습니다.
             var children=process.descendants().toList();
             children.forEach(ProcessHandle::destroy);
             process.destroy();

@@ -15,6 +15,8 @@ import java.util.Base64;
 /**
  * 앱에서 DB 내용, 파일, 런타임 설정을 암호화하고 복호화합니다.
  * 새 데이터는 용도별 키를 쓰는 LRG2로 저장하고, 예전 LRG1 데이터도 읽습니다.
+ * LRG2 본문은 Base64(12바이트 nonce + 암호문 + 16바이트 인증 태그)이며, 형식 접두사는 DB와 파일에서 구분에 사용합니다.
+ * AES-GCM은 내용을 숨기는 동시에 변조도 감지하므로 인증 검사에 실패한 데이터는 평문처럼 사용하지 않습니다.
  */
 public final class DataCipher {
     /** 새로 저장하는 암호문의 형식 표시자입니다. */
@@ -55,6 +57,7 @@ public final class DataCipher {
         byte[] master = masterKey();
         byte[] derived = null;
         try {
+            // HMAC 기반 키 분리: 같은 마스터 키를 쓰더라도 목적 이름이 다르면 결과 키가 달라집니다.
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(master, "HmacSHA256"));
             derived = mac.doFinal((V2_DOMAIN + purpose).getBytes(StandardCharsets.US_ASCII));
@@ -126,7 +129,7 @@ public final class DataCipher {
         return value != null && (value.startsWith(PREFIX) || value.startsWith(LEGACY_PREFIX));
     }
 
-    /** 일반 첨부 파일을 파일 전용 키로 암호화합니다. */
+    /** 일반 첨부 파일을 파일 전용 키로 암호화합니다. DB 문자열 암호문과 서로 바꿔 쓸 수 없습니다. */
     public static byte[] encryptFile(byte[] value) {
         return envelope("file", value);
     }
@@ -136,7 +139,7 @@ public final class DataCipher {
         return decryptFileEnvelope(value, "file");
     }
 
-    /** DB 비밀번호와 AI 토큰이 들어 있는 설정 파일을 전용 키로 암호화합니다. */
+    /** DB 비밀번호와 AI 토큰이 들어 있는 설정 파일을 전용 키로 암호화합니다. 일반 첨부 파일과도 키를 분리합니다. */
     public static byte[] encryptRuntimeFile(byte[] value) {
         return envelope("runtime-config", value);
     }
@@ -148,6 +151,7 @@ public final class DataCipher {
 
     /** 암호문 앞에 형식 표시자를 붙여 파일로 저장할 수 있는 바이트 배열을 만듭니다. */
     private static byte[] envelope(String purpose, byte[] value) {
+        // 파일은 텍스트 접두사를 먼저 기록하고, 뒤에 Base64로 표현한 바이너리 암호문을 저장합니다.
         String encoded = PREFIX + Base64.getEncoder().encodeToString(encryptV2(purpose, value));
         return encoded.getBytes(StandardCharsets.US_ASCII);
     }
@@ -155,8 +159,10 @@ public final class DataCipher {
     /** LRG2는 요청한 용도로 복호화하고, LRG1은 과거 파일 형식대로 처리합니다. */
     private static byte[] decryptFileEnvelope(byte[] value, String purpose) {
         String text = new String(value, StandardCharsets.US_ASCII);
+        // 현재 형식은 호출자가 지정한 용도 키로 확인합니다. 다른 종류의 파일을 잘못 열면 GCM 인증에서 실패합니다.
         if (text.startsWith(PREFIX)) return decryptV2(purpose, decodeEnvelope(text));
         if (text.startsWith(LEGACY_PREFIX)) {
+            // 과거 파일은 Base64 본문을 한 겹 더 감싸 저장했으므로 예전 구조를 그대로 풀어야 합니다.
             byte[] oldPayload = decryptLegacy(decodeEnvelope(text));
             return Base64.getDecoder().decode(new String(oldPayload, StandardCharsets.US_ASCII));
         }
@@ -194,6 +200,7 @@ public final class DataCipher {
         // nonce 12바이트와 GCM 인증 태그 16바이트보다 짧으면 유효한 암호문이 아닙니다.
         if (envelope.length < 28) throw new IllegalArgumentException("Invalid encrypted envelope");
         try {
+            // 암호화 때 앞에 붙인 nonce를 떼어내고, 남은 암호문과 인증 태그를 함께 검증합니다.
             byte[] nonce = Arrays.copyOfRange(envelope, 0, 12);
             byte[] payload = Arrays.copyOfRange(envelope, 12, envelope.length);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");

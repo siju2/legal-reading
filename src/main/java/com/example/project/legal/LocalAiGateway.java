@@ -22,6 +22,9 @@ public class LocalAiGateway implements ReasoningAiGateway {
         try {
             var token=settings.localAiToken();
             if(token.isBlank())throw new IllegalStateException("Local API token missing");
+            String model=settings.value("legal.ai.local-model","legal-qwen3-8b-candidate:latest");
+            // 질문이나 토큰을 보내기 전에 상대 서버가 공유 토큰을 아는 브리지인지 난수 응답으로 확인합니다.
+            if(!LocalAiBridgeAuth.verify(token,model,11435))throw new IllegalStateException("Untrusted local AI bridge");
             var body=Map.of("messages",List.of(Map.of("role","system","content",system),Map.of("role","user","content",context)),"thinking",deepAnalysis,"max_tokens",deepAnalysis?4096:1024);
             // 토큰은 HTTP 헤더로만 보내고, 질문·답변을 기록하는 로그를 만들지 않습니다.
             var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:11435/chat")).timeout(Duration.ofSeconds(240))

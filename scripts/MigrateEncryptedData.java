@@ -4,7 +4,11 @@ import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import java.util.*;
 
-/** 앱을 멈춘 뒤 허용 목록에 있는 DB 열만 암호화합니다. 먼저 복구용 SQL 사본도 암호화해 둡니다. */
+/**
+ * 앱을 멈춘 상태에서 실행하는 일회성 데이터 이전 도구입니다.
+ * 키·로컬 DB 주소를 먼저 확인하고, 암호화된 복구 사본을 검증한 뒤 허용 목록 열만 암호화합니다.
+ * 테이블 구조 변경은 MySQL 특성상 별도 커밋되지만, 실제 값 변경은 한 트랜잭션으로 처리합니다.
+ */
 public class MigrateEncryptedData {
     static final Map<String,List<String>> FIELDS=new LinkedHashMap<>();
     static {
@@ -18,7 +22,7 @@ public class MigrateEncryptedData {
     static String resolve(String v){var m=java.util.regex.Pattern.compile("\\$\\{([^}:]+)(?::([^}]*))?}").matcher(v);var out=new StringBuffer();while(m.find())m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(Objects.toString(System.getenv(m.group(1)),Objects.toString(m.group(2),""))));m.appendTail(out);return out.toString();}
     public static void main(String[] args)throws Exception {
         if(args.length!=2)throw new IllegalArgumentException("Usage: PROJECT_ROOT MYSQLDUMP_PATH");
-        // DB 변경 전에 암호화 키와 접속 설정을 확인합니다.
+        // 첫 단계: 키와 접속 설정을 읽습니다. 키가 없거나 다른 DB를 가리키면 변환 전에 중단합니다.
         DataCipher.verifyKey();Properties config=new Properties();
         for(String name:List.of("application.properties","application-local.properties")){Path f=Path.of(args[0],"src/main/resources",name);if(Files.exists(f))try(var r=Files.newBufferedReader(f,StandardCharsets.UTF_8)){config.load(r);}}
         Path encryptedRuntime=com.example.project.security.DataCipher.keyPath().toAbsolutePath().getParent().resolve("runtime.properties.enc");
@@ -31,6 +35,7 @@ public class MigrateEncryptedData {
         Path defaults=Files.createTempFile(secretDir,"dump-", ".cnf");
         Path backup=secretDir.resolve("database-before-encryption-"+System.currentTimeMillis()+".sql.enc");
         try {
+            // 둘째 단계: DB를 바꾸기 전에 전체 복구용 덤프를 만들고 암호화된 파일을 다시 열어 정상 여부를 검사합니다.
             // mysqldump 비밀번호는 명령행 대신 임시 설정 파일로 전달하고, 파일은 바로 지웁니다.
             Files.writeString(defaults,"[client]\nhost=localhost\nport=3306\nuser=\""+escape(user)+"\"\npassword=\""+escape(password)+"\"\ndefault-character-set=utf8mb4\n",StandardCharsets.UTF_8);
             Process process=new ProcessBuilder(args[1],"--defaults-extra-file="+defaults,"--single-transaction","--skip-lock-tables","--no-tablespaces","--hex-blob","project").redirectError(ProcessBuilder.Redirect.DISCARD).start();
@@ -41,14 +46,15 @@ public class MigrateEncryptedData {
         }finally{Files.deleteIfExists(defaults);}
         Properties auth=new Properties();auth.setProperty("user",user);auth.setProperty("password",password);
         try(Connection c=DriverManager.getConnection(url,auth)){
-            // MySQL DDL commits independently. Widen before the single data transaction.
+            // 셋째 단계: 암호문은 원문보다 길어질 수 있어 열을 먼저 넓힙니다. MySQL의 ALTER TABLE은 값 변경 트랜잭션으로 되돌릴 수 없습니다.
             for(var entry:FIELDS.entrySet())for(String column:entry.getValue()){
                 boolean required;try(var r=c.getMetaData().getColumns(c.getCatalog(),null,entry.getKey(),column)){if(!r.next())throw new IllegalStateException("Column missing");required=r.getInt("NULLABLE")==DatabaseMetaData.columnNoNulls;}
                 try(var s=c.createStatement()){s.executeUpdate("ALTER TABLE `"+entry.getKey()+"` MODIFY `"+column+"` LONGTEXT "+(required?"NOT NULL":"NULL"));}
             }
             c.setAutoCommit(false);
             try {
-                // 모든 평문 행을 한 트랜잭션에서 바꾸므로 오류가 나면 데이터 변경을 되돌립니다.
+                // 넷째 단계: 허용 목록의 열만 읽어 암호화합니다. 이미 암호화된 값은 복호화 검증만 하고 다시 싸지 않습니다.
+                // 모든 행을 한 트랜잭션으로 묶어 중간 오류가 나면 값 변경을 전부 되돌립니다.
                 for(var entry:FIELDS.entrySet()){
                     String table=entry.getKey();var fields=entry.getValue();var rows=new ArrayList<Map<String,Object>>();
                     try(var s=c.createStatement();var r=s.executeQuery("SELECT id,"+String.join(",",fields)+" FROM "+table)){

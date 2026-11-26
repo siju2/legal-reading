@@ -27,6 +27,9 @@ final class LocalWebSearch {
             // 검색 요청도 로컬 AI 브리지 인증을 거치며, 사건 노트는 이 요청에 포함하지 않습니다.
             String token=settings.localAiToken();
             if(token.isBlank())return new Result(List.of(),Status.UNAVAILABLE);
+            String model=settings.value("legal.ai.local-model","legal-qwen3-8b-candidate:latest");
+            // 검색어도 로컬 브리지에 보내기 전에 서버가 인증 응답을 할 수 있는지 확인합니다.
+            if(!LocalAiBridgeAuth.verify(token,model,11435))return new Result(List.of(),Status.UNAVAILABLE);
             var body=json.writeValueAsString(Map.of("query",query));
             var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:11435/search")).timeout(Duration.ofSeconds(25))
                 .header("Content-Type","application/json").header("X-Local-AI-Token",token).POST(HttpRequest.BodyPublishers.ofString(body)).build();
