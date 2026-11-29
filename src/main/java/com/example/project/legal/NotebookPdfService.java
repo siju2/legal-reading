@@ -29,8 +29,27 @@ public class NotebookPdfService {
         this.notebooks=notebooks;this.timeline=timeline;this.checklist=checklist;this.consultation=consultation;
     }
     public record Preview(long notebookId,String notebookTitle,String text,int pages,String saveText) {}
+    /** PDF 본문만 메모리에 추출합니다. 원본 파일이나 텍스트를 저장하지 않습니다. */
+    public record ExtractedText(String text,int pages) {}
     public Preview extract(String user,long id,MultipartFile file) {
         var book=notebooks.owned(user,id);
+        var extracted=extractText(file);
+        return new Preview(id,book.title,extracted.text(),extracted.pages(),extracted.text().substring(0,Math.min(2000,extracted.text().length())));
+    }
+    /** 소유 노트와 무관한 단기 PDF 읽기 기능에서도 같은 크기·파일 형식 검사를 재사용합니다. */
+    public ExtractedText extractText(MultipartFile file) {
+        return extractText(file,false,1);
+    }
+    /** 채팅 PDF에는 문장 출처를 원문에서 찾을 수 있도록 페이지 표식을 보존합니다. */
+    public ExtractedText extractTextWithPageMarkers(MultipartFile file) {
+        return extractTextWithPageMarkers(file,1);
+    }
+    /** 여러 PDF를 함께 읽을 때 문서 번호와 페이지 번호를 구별해 붙입니다. */
+    public ExtractedText extractTextWithPageMarkers(MultipartFile file,int documentNumber) {
+        LegalService.require(documentNumber>=1&&documentNumber<=3,"PDF는 최대 3개까지 첨부할 수 있습니다.");
+        return extractText(file,true,documentNumber);
+    }
+    private ExtractedText extractText(MultipartFile file,boolean includePageMarkers,int documentNumber) {
         LegalService.require(!file.isEmpty()&&file.getSize()<=MAX_UPLOAD,"PDF는 10MB 이하로 업로드해 주세요.");
         acquire();
         try {
@@ -47,10 +66,18 @@ public class NotebookPdfService {
                     }
                 };
                 stripper.setSortByPosition(true);
-                String text=stripper.getText(doc).strip();
+                var extractedText=new StringBuilder();
+                for(int page=1;page<=doc.getNumberOfPages();page++) {
+                    stripper.setStartPage(page);stripper.setEndPage(page);
+                    String pageText=stripper.getText(doc).strip();
+                    if(pageText.isBlank())continue;
+                    if(includePageMarkers)extractedText.append("\n[첨부 문서 ").append(documentNumber).append(" · ").append(page).append("쪽]\n");
+                    extractedText.append(pageText).append('\n');
+                }
+                String text=extractedText.toString().strip();
                 LegalService.require(!text.isBlank(),"추출할 글자가 없습니다. 스캔 PDF는 OCR 처리 후 업로드해 주세요.");
-                LegalService.require(text.length()<=MAX_TEXT,"추출 내용은 20,000자 이하만 지원합니다. 문서를 나눠 주세요.");
-                return new Preview(id,book.title,text,doc.getNumberOfPages(),text.substring(0,Math.min(2000,text.length())));
+                LegalService.require(text.length()<=MAX_TEXT+(includePageMarkers?1200:100),"추출 내용은 20,000자 이하만 지원합니다. 문서를 나눠 주세요.");
+                return new ExtractedText(text,doc.getNumberOfPages());
             }
         } catch(TextLimitException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"추출 내용은 20,000자 이하만 지원합니다. 문서를 나눠 주세요."); }
           catch(IOException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"PDF를 읽을 수 없습니다. 암호·손상 여부를 확인해 주세요."); }

@@ -13,7 +13,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class ChatSessionService {
-    public record Turn(String role,String text,List<LawAssistantService.Source> sources) {}
+    public record Turn(String role,String text,List<LawAssistantService.Source> sources,
+                       String situationSummary,String followUpQuestion) {
+        public Turn(String role,String text,List<LawAssistantService.Source> sources){this(role,text,sources,"","");}
+    }
     public record Summary(Long id,String title,LocalDateTime updatedAt) {}
     public record Saved(Long id,String title,List<Turn> turns) {}
     private static final TypeReference<List<Turn>> TURNS=new TypeReference<>() {};
@@ -73,7 +76,12 @@ public class ChatSessionService {
         int size=0;
         for(Turn turn:turns) {
             LegalService.require(turn!=null&&("사용자".equals(turn.role())||"AI".equals(turn.role()))&&turn.text()!=null&&!turn.text().isBlank()&&turn.text().length()<=4000,"대화 내용을 확인해 주세요.");
+            LegalService.require((turn.situationSummary()==null||turn.situationSummary().length()<=360)
+                &&(turn.followUpQuestion()==null||turn.followUpQuestion().length()<=180)
+                &&("AI".equals(turn.role())||(turn.situationSummary()==null||turn.situationSummary().isBlank())&&(turn.followUpQuestion()==null||turn.followUpQuestion().isBlank())),"상황 확인 내용을 확인해 주세요.");
             size+=turn.text().length();
+            if(turn.situationSummary()!=null)size+=turn.situationSummary().length();
+            if(turn.followUpQuestion()!=null)size+=turn.followUpQuestion().length();
             List<LawAssistantService.Source> sources=turn.sources()==null?List.of():turn.sources();
             LegalService.require(sources.size()<=10,"메시지당 근거 자료는 10개까지 저장할 수 있습니다.");
             for(var source:sources) {

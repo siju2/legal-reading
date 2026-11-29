@@ -1,14 +1,6 @@
 param([string]$RuntimePath=(Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Codex/local-legal-ai'),[string]$Model='legal-qwen3-8b-candidate:latest',[string]$KeyFile=$env:LEGAL_CRYPTO_KEY_FILE)
 $ErrorActionPreference='Stop'
-# 같은 모델의 서버가 이미 있으면 재사용하고, 다른 모델이 해당 포트를 쓰면 중복 실행하지 않습니다.
-try {$health=Invoke-RestMethod 'http://127.0.0.1:11435/health' -TimeoutSec 2} catch {$health=$null}
-if($health.ready) {
-    if($health.model -eq $Model){'Local legal AI is already running.';return}
-    throw "Another model is already serving on port 11435: $($health.model). Stop it before switching to $Model."
-}
-if(Get-NetTCPConnection -State Listen -LocalPort 11435 -ErrorAction SilentlyContinue){throw 'The local AI bridge is running but its model is not ready. Check Ollama before restarting it.'}
-$available=(Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2).models.name
-if($Model -notin $available){throw "Ollama model is not installed: $Model"}
+if($PSVersionTable.PSVersion.Major -lt 7){throw 'PowerShell 7 or newer is required. Run this script with pwsh.'}
 $env:HF_HUB_DISABLE_TELEMETRY='1';$env:PYTHONUTF8='1'
 $serveScript=Join-Path $PSScriptRoot 'serve.py'
 $python=Join-Path $RuntimePath 'python-portable/python.exe'
@@ -38,6 +30,47 @@ if($useEncryptedToken){
         if(!(Test-Path -LiteralPath $tokenFile)){throw 'No local AI token was found in encrypted runtime settings or the legacy token file.'}
     }
 } elseif(!(Test-Path -LiteralPath $tokenFile)) { throw 'No encrypted runtime token or legacy local AI token file was found.' }
+
+# 암호화 설정 또는 이전 토큰 파일에서 읽은 비밀로 기존 서버의 챌린지 응답을 확인합니다.
+function Test-LocalAiBridge([string]$Token,[string]$ExpectedModel) {
+    if([string]::IsNullOrWhiteSpace($Token)){return $false}
+    $nonceBytes=New-Object byte[] 32
+    $random=[System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {$random.GetBytes($nonceBytes)} finally {$random.Dispose()}
+    $nonce=[Convert]::ToHexString($nonceBytes).ToLowerInvariant()
+    try {$health=Invoke-RestMethod 'http://127.0.0.1:11435/health' -Headers @{'X-Local-AI-Challenge'=$nonce} -TimeoutSec 2 -SkipHttpErrorCheck}
+    catch {return $false}
+    if($health.model -cne $ExpectedModel -or $health.proof -notmatch '^[0-9a-f]{64}$'){return $false}
+    $keyBytes=[Text.Encoding]::UTF8.GetBytes($Token)
+    $hmac=[System.Security.Cryptography.HMACSHA256]::new($keyBytes)
+    try {
+        $message=[Text.Encoding]::UTF8.GetBytes("legal-reading/local-ai-health/v1:$nonce`:$($health.model)")
+        $expected=[Convert]::ToHexString($hmac.ComputeHash($message)).ToLowerInvariant()
+        return [Security.Cryptography.CryptographicOperations]::FixedTimeEquals(
+            [Text.Encoding]::ASCII.GetBytes($expected),[Text.Encoding]::ASCII.GetBytes([string]$health.proof))
+    } finally {
+        [Array]::Clear($keyBytes,0,$keyBytes.Length)
+        $hmac.Dispose()
+    }
+}
+
+if(!$useEncryptedToken) {
+    $token=[IO.File]::ReadAllText($tokenFile).Trim()
+    if($token.Length -lt 32 -or $token.Contains("`n") -or $token.Contains("`r")){throw 'Legacy local AI token is invalid.'}
+}
+if(Test-LocalAiBridge $token $Model) {
+    $token=$null
+    'Verified the existing local legal AI server. The model may still be loading.'
+    return
+}
+if(Get-NetTCPConnection -State Listen -LocalPort 11435 -ErrorAction SilentlyContinue) {
+    $token=$null
+    throw 'Port 11435 is occupied by an unverified or incompatible server. Stop that process, then run this script again. No token or question was sent to it.'
+}
+$available=(Invoke-RestMethod 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2).models.name
+if($Model -notin $available){$token=$null;throw "Ollama model is not installed: $Model"}
+$env:HF_HUB_DISABLE_TELEMETRY='1';$env:PYTHONUTF8='1'
+if(!$useEncryptedToken){$token=$null}
 $startInfo=[System.Diagnostics.ProcessStartInfo]::new()
 $startInfo.FileName=$python
 $startInfo.UseShellExecute=$false

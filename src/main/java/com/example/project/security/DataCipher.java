@@ -93,6 +93,23 @@ public final class DataCipher {
         }
     }
 
+    /** 답변 평가표 토큰 서명에만 쓰는 별도 키입니다. */
+    public static String answerFeedbackKey() {
+        byte[] master = masterKey();
+        byte[] bytes = null;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(master, "HmacSHA256"));
+            bytes = mac.doFinal("legal-reading/answer-feedback-token/v1".getBytes(StandardCharsets.US_ASCII));
+            return Base64.getEncoder().encodeToString(bytes);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Feedback token key derivation failed", e);
+        } finally {
+            Arrays.fill(master, (byte) 0);
+            if (bytes != null) Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
     /** 내부 바이트 처리용 호환 메서드입니다. 새 기능은 파일·설정처럼 용도를 지정하는 메서드를 사용합니다. */
     public static byte[] encrypt(byte[] plain) {
         return encryptV2("raw", plain);

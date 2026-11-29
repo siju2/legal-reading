@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{legal/layout::head('AI 답변 품질 현황')}"></head>
+<body>
+<header th:replace="~{legal/layout::header}"></header>
+<main>
+  <p class="breadcrumb"><a href="/admin">프로젝트 대시보드</a> / AI 답변 품질</p>
+  <div class="page-heading">
+    <div class="eyebrow">관리자 전용 · 최근 30일</div>
+    <h1>AI 답변 품질 현황</h1>
+    <p>사용자가 직접 남긴 평가만 집계합니다. 질문과 답변 원문, 회원 정보는 저장하지 않습니다.</p>
+  </div>
+  <section class="dashboard-grid" aria-label="최근 답변 평가">
+    <article class="dashboard-card"><span>전체 평가</span><strong th:text="${summary.total}">0</strong><small>최근 30일</small></article>
+    <article class="dashboard-card"><span>도움 됨</span><strong th:text="${summary.helpful}">0</strong><small>긍정 평가</small></article>
+    <article class="dashboard-card"><span>다시 확인 필요</span><strong th:text="${summary.needsReview}">0</strong><small>개선 의견</small></article>
+  </section>
+  <section class="reading">
+    <h2>개선 의견에서 많이 선택된 항목</h2>
+    <ul>
+      <li>공식 근거가 부족하거나 맞지 않음: <strong th:text="${summary.sourceIssues}">0</strong></li>
+      <li>내용의 정확성을 다시 확인하고 싶음: <strong th:text="${summary.accuracyIssues}">0</strong></li>
+      <li>설명이 이해하기 어려움: <strong th:text="${summary.clarityIssues}">0</strong></li>
+      <li>질문과 답변이 잘 맞지 않음: <strong th:text="${summary.relevanceIssues}">0</strong></li>
+    </ul>
+    <p class="muted">평가는 개선이 필요한 지점을 찾는 참고 자료입니다. 긍정·부정 평가만으로 법률 답변의 정확성을 판정하지 않습니다.</p>
+  </section>
+  <p><a class="button secondary" href="/admin">프로젝트 대시보드로 돌아가기</a></p>
+</main>
+<footer th:replace="~{legal/layout::footer}"></footer>
+</body>
+</html>

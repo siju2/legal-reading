@@ -1,4 +1,4 @@
-import json, threading, unittest, urllib.request, urllib.error
+import hashlib, hmac, json, threading, unittest, urllib.request, urllib.error
 from http.server import ThreadingHTTPServer
 import sys
 from pathlib import Path
@@ -6,6 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from serve import Handler
 class FakeModel:
     model_name='test-model'
+    def ready(self):return True
     def answer(self,messages,max_tokens,thinking=True):return '로컬 테스트 답변'
 class ApiTests(unittest.TestCase):
     def setUp(self):
@@ -39,4 +40,18 @@ class ApiTests(unittest.TestCase):
         self.server.runtime.use_adapter=True
         with urllib.request.urlopen(url) as response: health=json.load(response)
         self.assertTrue(health['trained_adapter'])
+    def test_health_proves_the_challenge_without_returning_the_token(self):
+        url=self.url.replace('/chat','/health')
+        nonce='ab'*32
+        req=urllib.request.Request(url,headers={'X-Local-AI-Challenge':nonce})
+        with urllib.request.urlopen(req) as response:health=json.load(response)
+        message=f'legal-reading/local-ai-health/v1:{nonce}:test-model'.encode('utf-8')
+        expected=hmac.new(self.server.token.encode('utf-8'),message,hashlib.sha256).hexdigest()
+        self.assertEqual(health['proof'],expected)
+        self.assertNotIn(self.server.token,json.dumps(health))
+    def test_health_omits_proof_for_malformed_challenge(self):
+        url=self.url.replace('/chat','/health')
+        req=urllib.request.Request(url,headers={'X-Local-AI-Challenge':'not-a-valid-nonce'})
+        with urllib.request.urlopen(req) as response:health=json.load(response)
+        self.assertNotIn('proof',health)
 if __name__=='__main__':unittest.main()
