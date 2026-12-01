@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 사건 노트, 타임라인, 체크리스트, 채팅 세션의 JPA 모델을 정의합니다. */
 import jakarta.persistence.*;
 import java.time.*;
 public final class NotebookModels {

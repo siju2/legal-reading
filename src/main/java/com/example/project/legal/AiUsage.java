@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사용자별 AI 사용량 정보를 저장하는 JPA 엔티티입니다. */
 import jakarta.persistence.*;
 import java.time.LocalDate;
 

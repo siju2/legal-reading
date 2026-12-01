@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트의 대화 세션을 조회하고 저장하는 저장소입니다. */
 import com.example.project.legal.NotebookModels.ChatSession;
 import java.util.List;
 import java.util.Optional;

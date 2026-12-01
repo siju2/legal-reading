@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 상담 준비 및 상담 후 기록 요청을 처리하는 웹 컨트롤러입니다. */
 import jakarta.validation.Valid;
 import java.security.Principal;
 import org.springframework.http.*;

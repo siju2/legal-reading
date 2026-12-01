@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트의 증거 자료와 타임라인 연결 정보를 관리합니다. */
 import com.example.project.legal.NotebookModels.Notebook;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

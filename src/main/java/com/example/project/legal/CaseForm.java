@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 관리자가 판례 자료를 입력하거나 수정할 때 사용하는 폼 데이터와 검증 규칙입니다. */
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;

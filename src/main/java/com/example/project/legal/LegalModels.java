@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 판례·북마크·수정 이력 등 법률 기능의 JPA 데이터 모델을 정의합니다. */
 import jakarta.persistence.*;
 import java.time.*;
 

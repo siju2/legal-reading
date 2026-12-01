@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 사건 노트를 사용자 기준으로 조회하고 저장하는 저장소입니다. */
 import org.springframework.data.jpa.repository.JpaRepository;
 import com.example.project.legal.NotebookModels.Notebook;
 import java.util.List;

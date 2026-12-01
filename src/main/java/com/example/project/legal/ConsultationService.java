@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건별 상담 준비 내용과 후속 기록을 검증하고 저장합니다. */
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;

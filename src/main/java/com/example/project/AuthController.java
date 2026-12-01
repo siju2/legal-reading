@@ -1,4 +1,5 @@
 package com.example.project;
+/** 회원 가입 요청을 검증하고 암호화된 비밀번호로 계정을 등록하는 웹 컨트롤러입니다. */
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import jakarta.validation.Valid;

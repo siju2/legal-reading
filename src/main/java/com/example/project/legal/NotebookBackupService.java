@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사용자 소유 노트를 안전하게 내보내고 검증 후 복원합니다. */
 import com.example.project.legal.NotebookModels.*;
 import com.example.project.legal.LegalModels.CaseEntry;
 import com.fasterxml.jackson.databind.*;

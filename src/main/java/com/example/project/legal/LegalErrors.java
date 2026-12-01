@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 법률 화면과 API에서 발생하는 예외를 사용자 응답으로 바꾸는 처리기입니다. */
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.ui.Model;

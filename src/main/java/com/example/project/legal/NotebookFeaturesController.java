@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트 체크리스트와 상담 후 기록의 변경 요청을 처리합니다. */
 import java.security.Principal;
 import java.time.LocalDate;
 import org.springframework.stereotype.Controller;

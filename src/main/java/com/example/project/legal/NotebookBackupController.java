@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트 백업과 복원 요청을 받아 처리하는 컨트롤러입니다. */
 import java.io.IOException;
 import java.security.Principal;
 import org.springframework.stereotype.Controller;

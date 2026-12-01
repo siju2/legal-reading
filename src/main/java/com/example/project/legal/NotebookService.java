@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 사건 노트의 소유권과 입력을 확인하고 노트 데이터를 관리합니다. */
 import com.example.project.legal.NotebookModels.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

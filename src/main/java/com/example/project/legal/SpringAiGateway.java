@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** Spring AI를 통해 설정된 모델에 설명을 요청하는 게이트웨이입니다. */
 import java.time.Duration;
 import java.util.List;
 import org.springframework.ai.chat.messages.SystemMessage;

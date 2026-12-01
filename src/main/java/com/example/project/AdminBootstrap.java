@@ -1,4 +1,5 @@
 package com.example.project;
+/** 관리자 계정이 없을 때 초기 관리자 사용자를 준비하는 시작 단계 구성입니다. */
 import org.springframework.stereotype.Component;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.ApplicationArguments;

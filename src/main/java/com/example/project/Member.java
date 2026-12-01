@@ -1,4 +1,5 @@
 package com.example.project;
+/** 회원 계정과 권한 정보를 저장하는 JPA 엔티티입니다. */
 import jakarta.persistence.*;
 @Entity
 @Table(name = "members", uniqueConstraints = @UniqueConstraint(columnNames = "username"))

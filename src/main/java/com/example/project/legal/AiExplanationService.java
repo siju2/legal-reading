@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** AI 설명 요청의 동시 실행과 사용량 제한을 관리하는 서비스입니다. */
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;

@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 판례 검색·공개 검증·수정 이력·북마크 업무를 처리합니다. */
 import com.example.project.legal.LegalModels.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;

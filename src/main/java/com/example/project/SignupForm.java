@@ -1,4 +1,5 @@
 package com.example.project;
+/** 회원 가입 요청의 입력값과 검증 규칙을 정의합니다. */
 import jakarta.validation.constraints.*;
 public class SignupForm {
     @NotBlank(message = "아이디를 입력해 주세요.")

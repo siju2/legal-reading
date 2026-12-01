@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건의 증거와 사실관계 연결 정보를 다루는 웹 요청을 처리합니다. */
 import java.security.Principal;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;

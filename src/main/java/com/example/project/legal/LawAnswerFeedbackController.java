@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** AI 답변에 대한 사용자 평가 제출 요청을 처리합니다. */
 import java.util.Map;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

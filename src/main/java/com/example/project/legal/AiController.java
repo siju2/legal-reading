@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 판례 상세 화면의 AI 설명 요청을 받아 결과를 반환하는 컨트롤러입니다. */
 import java.security.Principal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

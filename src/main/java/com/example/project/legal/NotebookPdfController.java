@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트 PDF 미리보기와 자료 추출 요청을 처리합니다. */
 import java.security.Principal;
 import java.time.LocalDate;
 import org.springframework.http.*;

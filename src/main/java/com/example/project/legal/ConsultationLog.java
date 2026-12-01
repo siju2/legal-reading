@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트에 저장하는 상담 후 기록의 데이터 모델입니다. */
 import jakarta.persistence.*;
 import java.time.LocalDate;
 

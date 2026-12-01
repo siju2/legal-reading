@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 사건 노트 화면과 기본 생성·조회·삭제 요청을 처리합니다. */
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;

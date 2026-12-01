@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 사건 노트별 AI 대화의 저장·수정·삭제와 소유권 확인을 담당합니다. */
 import com.example.project.legal.NotebookModels.ChatSession;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

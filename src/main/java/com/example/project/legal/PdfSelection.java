@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** PDF에서 선택된 페이지 범위와 추출 결과를 전달하는 데이터 모델입니다. */
 import java.util.*;
 
 public final class PdfSelection {

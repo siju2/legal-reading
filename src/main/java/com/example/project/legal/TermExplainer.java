@@ -1,4 +1,5 @@
 package com.example.project.legal;
+/** 법률 문장의 용어 설명 결과를 표현하는 데이터 구조입니다. */
 import org.springframework.stereotype.Component;
 import java.util.*;
 import java.util.regex.*;

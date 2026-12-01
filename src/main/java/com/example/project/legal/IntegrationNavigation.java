@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 화면에 표시할 연동 기능과 메뉴 상태를 구성합니다. */
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.security.core.Authentication;

@@ -1,5 +1,6 @@
 package com.example.project.legal;
 
+/** 상담 준비 화면에서 전달되는 입력값과 검증 규칙입니다. */
 import jakarta.validation.constraints.Size;
 
 public class ConsultationForm {
