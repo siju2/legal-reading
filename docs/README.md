@@ -20,6 +20,8 @@
 - [ERD — 데이터 구조](../output/pdf/ERD데이터구조_인포그래픽.pdf)
 - [유즈케이스](../output/pdf/유즈케이스_인포그래픽.pdf)
 - [계획 대비 구현 현황](../output/pdf/구현현황_인포그래픽.pdf)
+
+시각자료는 핵심 메시지와 정보 흐름을 먼저 정하고, 짧은 문장·명확한 위계·절제된 색을 사용해 구성했습니다. 참고 기준: [Nielsen Norman Group — Designing Effective Infographics](https://www.nngroup.com/articles/designing-effective-infographics/), [Nielsen Norman Group — Good Visual Design](https://www.nngroup.com/articles/good-visual-design/), [Information is Beautiful Awards — Infodesign judging criteria](https://www.informationisbeautifulawards.com/news/297-what-makes-for-a-show-stopping-piece-of-infodesign).
 - [프로젝트 문서 목차](판결읽기_프로젝트기획_SRS_ERD_유즈케이스_구현현황.md) — 2026-12-01 코드 기준
   - [선정 이유](선정이유.md)
   - [프로젝트 계획](프로젝트계획.md)
